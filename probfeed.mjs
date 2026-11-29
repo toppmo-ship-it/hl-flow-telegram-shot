@@ -12,21 +12,25 @@ const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH
   args: ["--no-sandbox", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--mute-audio"] });
 const page = await browser.newPage();
 await page.setRequestInterception(true);
-page.on("request", (q) => (/supabase\.co/.test(q.url()) && !["GET", "HEAD", "OPTIONS"].includes(q.method()) ? q.abort() : q.continue()));
+/* 시작 때 한 번만 사용자의 저장 설정(관심종목 구성)을 받음 — 이후에도 받으면 설정이 바뀔 때마다 화면이 새로고침돼 계산이 처음부터 다시 시작됨 */
+let locked = false;
+page.on("request", (q) => { const u = q.url(); if (/supabase\.co/.test(u) && (!["GET", "HEAD", "OPTIONS"].includes(q.method()) || (locked && u.includes("chartscan_state_v1")))) q.abort(); else q.continue(); });
 page.on("pageerror", (e) => log("화면 오류:", String(e.message || e).slice(0, 150)));
 let misses = 0, lastMiss = ""; page.on("console", (m) => { const t = m.text(); if (t.startsWith("미리계산 실패")) { misses++; lastMiss = t.slice(0, 120); } });
 await page.goto(URL0, { waitUntil: "domcontentloaded", timeout: 90000 });
-await page.waitForFunction(() => window.CP && window.CP.A && window.CP.A.B && window.app && window.app.watch, { timeout: 120000 });
-/* 목록이 화면에 있어야 계산 대상이 됨: 관심종목 창을 열고 하이퍼 탭으로 */
-await page.evaluate(() => { const a = window.app, w = a.watch; if (!w.el.offsetWidth) a.togglePanel("watch"); if (w.mode !== "hl") w.setTab("hl"); });
-await sleep(3000);
-log("목록", await page.evaluate(() => window.app.watch.body.querySelectorAll(".wl-row").length), "줄", DRY ? "(저장 안 함)" : "");
+/* 목록이 화면에 있어야 계산 대상이 됨: 관심종목 창을 열고 하이퍼 탭으로(화면이 새로고침돼도 매번 다시 맞춤) */
+async function ready() {
+  await page.waitForFunction(() => window.CP && window.CP.A && window.CP.A.B && window.app && window.app.watch && window.app.watch.body.querySelector(".wl-row"), { timeout: 120000 });
+  return page.evaluate(() => { const a = window.app, w = a.watch; if (!w.el.offsetWidth) a.togglePanel("watch"); if (w.mode !== "hl") w.setTab("hl"); return w.body.querySelectorAll(".wl-row").length; });
+}
+await sleep(30000); locked = true;   /* 처음 30초: 저장 설정을 받고 한 번 새로고침되는 시간 */
+log("목록", await ready(), "줄", DRY ? "(저장 안 함)" : "");
 
 const rows = {};   /* 시간대 → 저장 중인 items (이전 실행 것부터 이어받음) */
 let fails = 0;
 while (Date.now() - T0 < MAXMIN * 60000) {
   await sleep(60000);
-  let d; try { d = await page.evaluate(() => window.CP.feedDump()); } catch (e) { log("화면 응답 없음:", e.message); if (++fails >= 3) break; continue; }
+  let d; try { await ready(); d = await page.evaluate(() => window.CP.feedDump()); } catch (e) { log("화면 응답 없음:", e.message); if (++fails >= 3) break; continue; }
   if (!d.live) { log("실시간 연결 끊김 — 이번엔 저장 안 함"); if (++fails >= 10) break; continue; }
   fails = 0; const now = Date.now(), body = [];
   for (const [iv, items] of Object.entries(d.out)) {
