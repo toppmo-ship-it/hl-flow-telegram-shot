@@ -29,7 +29,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
             n=$(gh api "repos/${{ github.repository }}/actions/workflows/coin.yml/runs?per_page=20" \
-              --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")] | length' || echo 0)
+              --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending") | select((.created_at | fromdateiso8601) > (now - 25200))] | length' || echo 0)
             if [ "${n:-0}" -gt 0 ]; then echo "코인 작업이 살아 있음(진행/대기 ${n}건) — 이번 cron은 건너뜀"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
             echo "진행 중인 코인 작업이 없음 — 끊긴 것으로 보고 되살림"
           fi

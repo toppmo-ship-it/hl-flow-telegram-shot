@@ -30,7 +30,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
             n=$(gh api "repos/${{ github.repository }}/actions/workflows/probfeed.yml/runs?per_page=20" \
-              --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")] | length' || echo 0)
+              --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending") | select((.created_at | fromdateiso8601) > (now - 25200))] | length' || echo 0)
             if [ "${n:-0}" -gt 0 ]; then echo "계산 서버가 살아 있음(${n}건) — 건너뜀"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
