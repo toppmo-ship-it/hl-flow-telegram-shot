@@ -136,6 +136,7 @@ async function tick() {
 async function main() {
   const st0 = DRY ? null : await sbGet("tg_trend_state");
   if (st0) { S.last = +st0.last || 0; S.lastCmd = st0.lastCmd || ""; S.info = st0.info || null; }
+  else S.last = Date.now() - 3 * 60000;   /* 마지막 발송 기록을 못 읽으면 다음 정각 칸부터(새로 시작할 때마다 또 보내지 않게) */
   if (!DRY && (!tgToken() || !chatId())) { log("TG_BOT_TOKEN / TG_CHAT_ID 가 설정되지 않아 건너뜀"); return; }
   log("추세 리포트 작업 시작 · 마지막 발송 " + (S.last ? new Date(S.last + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ") + " KST" : "없음") + (DRY ? " · dry" : ""));
   if (ONCE) { const cfg = Object.assign({}, (await sbGet("tg_shot_cfg")) || {}, process.env.TREND_CFG_JSON ? JSON.parse(process.env.TREND_CFG_JSON) : {}); await runOnce({ manual: true, cfg }); return; }

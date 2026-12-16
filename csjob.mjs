@@ -263,6 +263,7 @@ async function tick() {
 async function main() {
   const st0 = DRY ? null : await sbGet("cs_shot_state");
   if (st0) { S.last = +st0.last || 0; S.lastCmd = st0.lastCmd || ""; S.info = st0.info || null; }
+  else S.last = Date.now() - 3 * 60000;   /* 마지막 전송 기록을 못 읽으면 다음 정각 칸부터(22분마다 새로 시작할 때마다 또 보내지 않게) — 직전 3분 안에 지난 칸만 따라잡음 */
   if (!DRY && (!tgToken() || !chatId())) { log("TG_BOT_TOKEN / TG_CHAT_ID 가 설정되지 않아 건너뜀"); return; }
   log("차트스캐너 사진 작업 시작 · 마지막 전송 " + (S.last ? new Date(S.last + 9 * 3600e3).toISOString().slice(5, 16).replace("T", " ") + " KST" : "없음") + (DRY ? " · dry" : "") + " · " + BASE);
   if (ONCE) { const c0 = await sbGet("cs_shot_cmd"); S.lastCmd = c0 && c0.id ? c0.id : ""; const cfg = Object.assign({ max: 10, doc: true }, (await sbGet("cs_shot_cfg")) || {}, process.env.CS_CFG_JSON ? JSON.parse(process.env.CS_CFG_JSON) : {}); await runOnce({ manual: true, cfg }); return; }

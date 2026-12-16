@@ -1,17 +1,20 @@
 /* Supabase hlgrid_settings(키-값) 읽기·쓰기 — 사이트가 브라우저에서 이미 쓰는 공개(anon) 키 사용. shot.mjs 와 챗봇이 함께 씀 */
-import zlib from "node:zlib";
+import zlib from "node:zlib"; import fs from "node:fs";
+/* 서버가 막혔을 때(2026-12 전송량 초과) 쓰는 설정 사본 — 서버가 답하면 항상 서버 값이 우선. 막힌 동안 기본값(사진 꺼짐·패턴 글 켜짐)으로 돌지 않게 함 */
+const FBL = new Set(); let FB = {}; try { FB = JSON.parse(fs.readFileSync(new URL("./fallback.json", import.meta.url), "utf8")); } catch (e) { /* 사본 없음 */ }
+export const fallback = (key) => { if (!(key in FB)) return null; if (!FBL.has(key)) { FBL.add(key); console.log("⚠ 서버가 막혀 저장된 사본 사용: " + key); } return structuredClone(FB[key]); };
 export const SBU = process.env.SBU_TEST || "https://atauxczcjtvcrjjlnapm.supabase.co";   /* SBU_TEST: 시험용 가짜 서버 */
 export const SBK = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0YXV4Y3pjanR2Y3JqamxuYXBtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0OTMxMzgsImV4cCI6MjA5MjA2OTEzOH0.jyB9SGyjdaHYRw8MpktX8dHtKOgA6rbGTJbdrycnXgA";
 const H = () => ({ apikey: SBK, Authorization: "Bearer " + SBK });
 export async function sbGet(key) {
   try {
     const r = await fetch(SBU + "/rest/v1/hlgrid_settings?select=value,updated_at&key=eq." + encodeURIComponent(key), { headers: H(), signal: AbortSignal.timeout(15000) });
-    if (!r.ok) return null;
+    if (!r.ok) return fallback(key);
     const rows = await r.json();
     if (!rows.length) return null;
     const v = rows[0].value;
     return v && v.z && v.d ? JSON.parse(zlib.gunzipSync(Buffer.from(v.d, "base64")).toString("utf8")) : v;
-  } catch (e) { return null; }
+  } catch (e) { return fallback(key); }
 }
 export async function sbPut(key, value) {
   try {

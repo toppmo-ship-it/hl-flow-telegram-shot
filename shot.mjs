@@ -13,7 +13,7 @@ import zlib from "node:zlib";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadSiteInfo, loadUniverse, usdKrw, buildWeeklyTexts, buildSurgeText, pickRow, buildCardData, renderCard, flushCardCache, buildPatternRankText, applyCardCfg, crispCanvas } from "./extras.mjs";
 import { buildReport } from "./report.mjs";
-import { sbPut } from "./sb.mjs";
+import { sbPut, fallback } from "./sb.mjs";
 import { getMcap } from "./mcap.mjs";
 import { CP, buildStockRows, selectStockCards } from "./stocklist.mjs";
 const ONLY = new Set(String(process.env.SHOT_ONLY || "").split(",").filter(Boolean));   /* 챗봇이 '흐름'만 따로 보낼 때: SHOT_ONLY=flow (설정 주기·지금보내기·진행상황 기록은 건드리지 않음) */
@@ -47,14 +47,14 @@ async function sbRead(key) {
   if (!SBK) return null;
   try {
     const r = await fetch(SBU + "/rest/v1/hlgrid_settings?select=value,updated_at&key=eq." + key, { headers: sbH() });
-    if (!r.ok) return null;
+    if (!r.ok) return fallback(key);
     const rows = await r.json();
     if (!rows.length) return null;
     const v = rows[0].value;
     const js = v && v.z && v.d ? zlib.gunzipSync(Buffer.from(v.d, "base64")).toString("utf8") : JSON.stringify(v);
     if (key === STORE_KEY) lastUpload = Date.parse(rows[0].updated_at) || 0;
     return JSON.parse(js);
-  } catch (e) { return null; }
+  } catch (e) { return fallback(key); }
 }
 async function sbWriteStore(obj) {
   if (!SBK) return false;
